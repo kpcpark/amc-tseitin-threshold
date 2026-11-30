@@ -1,0 +1,555 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do-\do_\do.}
+
+\emergencystretch=1.5em
+\allowdisplaybreaks[1]
+\DeclareRobustCommand{\code}[1]{{\upshape\ttfamily\def\_{\textunderscore\penalty0\hskip0pt\relax}#1}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\rkplus}{\mathrm{rk}_+^\otimes}
+\newcommand{\AMC}{\Sigma\Pi\Sigma\text{-}\mathsf{AMC}}
+\newcommand{\AMCb}{\Sigma\Pi\Sigma\text{-}\mathsf{AMC}_b}
+\newcommand{\TS}{\mathsf{TS}}
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\affspan}{span}
+
+\title{Exact \texorpdfstring{$2^{-\Theta(n)}$}{2\^(-Theta(n))} Tseitin Phase Transition and Weak-Parity Nonnegative Rank in Algebraic Monotone Calculus}
+
+\author{
+  Yoon-Jong Lee\thanks{Email: \texttt{kpclee22@gmail.com}. Lean~4.36.0 formalization and pure-stdlib exact Python verifier available at \url{https://github.com/kpcpark/amc-tseitin-threshold}.} \\
+  \small Independent Researcher
+}
+
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In \emph{Nonnegative Rank Bounds for the Algebraic Monotone Calculus}~(\texttt{arXiv:2611.01055v1} / \texttt{ECCC TR26-305}), Part analyzed the shifted Tseitin refutation complexity $\rkplus(\chi(\TS_G) - \epsilon \cdot \chi(1))$ in the depth-$3$ Algebraic Monotone Calculus $\AMC^\epsilon$. For constant-degree expanders, Part proved exponential lower bounds $2^{\Omega(\epsilon n)}$ at shifts $\epsilon = \omega(\log n / n)$ and polynomial upper bounds $O(n^3)$ at $\epsilon = 2^{-\Theta(n \log n)}$, posing in Section~5, Open Problem~\#3 the exact location of the phase transition and whether the quadratic $s^2$ weak-parity upper bound is optimal.
+
+We resolve both parts of Open Problem~\#3:
+\begin{enumerate}
+  \item \textbf{Exact Tseitin phase transition at $\epsilon = 2^{-\Theta(n)}$:} Via a cut-sparse Fourier test functional $\Lambda$ and $k$-edge-connectivity component double-counting ($k \ge 3$), we prove $\rkplus(T^\epsilon) \ge \frac{\epsilon}{n-\epsilon}\, 2^{(1 - 2/k)(d+1)}$ for all $\epsilon \in (0, 1]$ without selector lifting, strictly subsuming Part's Theorem~3.24 via Moore's bound ($2 d_G < hn$) and maintaining $2^{\Omega(n)}$ down to $\epsilon \ge 2^{-(c_1 - \delta)n}$. On the upper-bound side, Chebyshev quadrature and multiplicative telescoping reduce the weak-parity threshold to $|\theta| \le \delta_s^{\mathrm{Cheb}} \ge 2^{3-2s}$ (with $\le s^2$ nonnegative product terms), yielding $\rkplus(T^\epsilon) \le 2^{\Delta - 1} n \max(1, w^2) = O_\Delta(n^3)$ for cutwidth $w$ whenever $\epsilon \le \min(1, 2^{3-2w}) = 2^{-\Theta(n)}$ and upgrading the $\AMCb$ vs.\ $\AMC$ separation (Part's Corollary~3.30) from $\epsilon \le 2^{-\Theta(n \log n)}$ to $\epsilon \le 2^{-\Theta(n)}$.
+  \item \textbf{Weak-parity threshold and Chen--Moitra upgrade:} We prove $\rkplus(1 + \theta \prod_{i=1}^s z_i) \ge \frac{|\theta|}{1 + |\theta|} 2^s$, pinning the $\mathrm{poly}(s)$-rank bias threshold at $|\theta| = 2^{-\Theta(s)}$ and unconditionally strengthening Chen--Moitra (STOC~2019, Theorem~4.1) from total-variation threshold $(2k)^{-\sqrt{k}}/4$ (with prime $m+1$) to $2^{-2\lfloor\sqrt{k}\rfloor + 1}$ for \emph{all} $k \ge 4$.
+  \item \textbf{Minimum nonnegative rank structure:} Using a weighted subspace-splitting lemma, we prove $r_{\min}(s) \ge 2s - 2$ for all $s \ge 2$ (covering both weighted and unweighted superorthogonality), determine $r_{\min}(4) = 6$ exactly, and establish a sharp $\Omega(s^2)$ Hermite annihilator barrier ($r \ge (s^2-2s+4)/2$ for even $s$, $r \ge (s^2-s+2)/2$ for odd $s$) for all symmetric $1$-spike-orbit mixtures, tight at $s = 3, 4, 5$.
+\end{enumerate}
+All main theorems are machine-verified in Lean~4.36.0 with Mathlib4 (zero \texttt{sorry}s, standard axioms only) alongside a pure-stdlib exact rational/cyclotomic verifier.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+The Algebraic Monotone Calculus ($\AMC$, Definition~2.4 of Part~\cite{Part2026}) is a propositional proof system operating over depth-$3$ $\Sigma\Pi\Sigma$ arithmetic circuits with nonnegative coefficients over Boolean literals, interpolating between Sherali--Adams ($\AMCb$, Definition~2.5 / Corollary~3.4 of~\cite{Part2026}) and nonnegative tensor rank. For a DNF tautology $A = A_1 \lor \dots \lor A_m = \neg C$ in $n$ Boolean variables, Part's automatic set-multilinearity theorem (Lemma~2.6 and Corollary~2.9 of~\cite{Part2026}) reduces a $\AMC^\epsilon$ refutation of $C$ (equivalently a nonnegative representation of $\chi(A) - \epsilon \cdot \chi(1)$) to a nonnegative product decomposition
+\begin{equation}\label{eq:nonneg_decomp}
+  \mathrm{viol}_C(z) - \epsilon \;=\; \sum_{j=1}^r \eta'_j \prod_{i=1}^n (1 + \beta_{j,i} z_i), \qquad z \in \{-1, 1\}^n,
+\end{equation}
+with $\eta'_j \ge 0$ and $\beta_{j,i} \in [-1, 1]$, where the minimum number $r$ of summands is the nonnegative product rank $\rkplus(\chi(A) - \epsilon \cdot \chi(1))$.
+
+When $C = \TS_G$ is an unsatisfiable Tseitin formula on a connected $d_G$-regular expander $G = (V, E)$ with $n = |V|$ vertices, expansion $h$, and girth $g > 4/h$, Part~\cite{Part2026} proved two boundary results:
+\begin{itemize}
+  \item \emph{Lower bound (Theorem~3.24 of~\cite{Part2026}):} $\rkplus(T^\epsilon) \ge \frac{\epsilon}{2(n-\epsilon)} 2^{\epsilon \bar{h} n / (50 e^4)}$ whenever $\epsilon = \omega(\log n / n)$ (specifically $\epsilon n \ge 50 e^4$); to reach exponentially small shifts $\epsilon = 2^{-\Theta(n)}$, Part switched to the selector-lifted formula $\mathrm{Ind}_q(\TS_G)$ via Chan--Lee--Raghavendra--Steurer~\cite{CLRS2016} (Corollary~3.37).
+  \item \emph{Upper bound (Lemma~3.28, Theorem~3.29, Corollary~3.30 of~\cite{Part2026}):} Using forward finite differences on an $s$-variable weak-parity gadget $1 + \theta \prod_{i=1}^s z_i$, Part decomposed $1 + \theta \prod_{i=1}^s z_i$ into $s^2$ terms for $|\theta| \le 2^{-s \log s}$, giving size $O(n^3)$ for Tseitin at $\epsilon = 2^{-\Theta(n \log n)}$.
+\end{itemize}
+Section~5, Open Problem~\#3 of~\cite{Part2026} asks: \emph{Where between $\epsilon = \omega(\log n / n)$ and $\epsilon = 2^{-\Theta(n \log n)}$ does the Tseitin phase transition occur, and is the quadratic product rank $s^2$ of Lemma~3.28 optimal for weakly biased parities?}
+
+\subsection{Main Theorems}
+
+We resolve both directions of the Tseitin threshold and quantify the weak-parity rank structure. Let $G = (V, E)$ be a finite simple (loopless) graph, $c : V \to \F_2$ a vertex charge function with odd total charge $\sum_{v \in V} c(v) = 1$, and
+\[
+  T^\epsilon(z) \;:=\; \sum_{v \in V} B_v(z) - \epsilon, \qquad B_v(z) \;:=\; \frac{1}{2}\Bigl(1 - (-1)^{c(v)} \prod_{e \in \delta_G(\{v\})} z_e\Bigr),
+\]
+for $z \in \{-1, 1\}^E$.
+
+\begin{theorem}[Unlifted Tseitin Lower Bound]\label{thm:A1}
+Let $G = (V, E)$ be a simple, connected, $k$-edge-connected graph ($k \ge 3$) on $n = |V| \ge 2$ vertices (so $|\delta_G(\{v\})| \ge k \ge 3$ implies $n \ge k+1 \ge 4$) with maximum degree $\Delta$, edge expansion $h > 0$ satisfying $|\delta_G(S)| \ge h |S|$ for all $0 < |S| \le n/2$, and odd total charge $c : V \to \F_2$. Let $d \in \N$ satisfy $\Delta \le d$ and $2 d < h n$, and put $D := d + 1$. Then for every $\epsilon \in (0, 1]$,
+\[
+  \rkplus(T^\epsilon) \;\ge\; \frac{\epsilon}{n - \epsilon}\, 2^{\bigl(1 - \frac{2}{k}\bigr) D}
+\]
+(\code{theorem\_A1\_tseitin\_lb}).
+\end{theorem}
+
+\begin{corollary}[Strict Subsumption of Part Theorem~3.24]\label{cor:A1_1}
+Let $G = (V, E)$ be a simple, connected, $d_G$-regular ($d_G \ge 3$) graph on $n \ge 2$ vertices with girth $g \ge 3$, exact edge expansion $h = \min_{0 < |S| \le n/2} |\delta_G(S)|/|S| > 0$ satisfying $h g > 4$, and odd total charge. Then:
+\begin{enumerate}
+  \item $G$ is $k$-edge-connected for $k := \min(d_G, \lceil h g \rceil) \ge 3$ (since $d_G \ge 3$ and $hg > 4 \implies \lceil hg \rceil \ge 5$).
+  \item $2 d_G < h n$.
+\end{enumerate}
+Consequently, Theorem~\ref{thm:A1} applies with $d := \lceil h n / 2 \rceil - 1 \ge d_G$ (\code{corollary\_A1\_1\_subsumes\_part\_thm324}), yielding for every $\epsilon \in (0, 1]$:
+\[
+  \rkplus(T^\epsilon) \;\ge\; \frac{\epsilon}{n - \epsilon}\, 2^{\bigl(1 - \frac{2}{k}\bigr)\frac{hn}{2}} \;\ge\; \frac{\epsilon}{n - \epsilon}\, 2^{\frac{hn}{6}},
+\]
+improving the exponent of Part's Theorem~3.24 ($\frac{\epsilon \bar{h} n}{50 e^4}$) by more than $450\times$ at $\epsilon = 1$ and retaining $2^{\Omega(n)}$ on unlifted $\TS_G$ down to $\epsilon \ge 2^{-(c_1 - \delta)n}$ without selector lifting.
+\end{corollary}
+
+\begin{lemma}[Chebyshev--Telescoping Weak-Parity Upper Bound]\label{lem:A2_1}
+For every $s \ge 2$, let $\ell := s - 1 \ge 1$, $t_j := \cos(j\pi/\ell)$ ($0 \le j \le \ell$), $c_0 = c_\ell = 1/2$, $c_j = 1$ ($0 < j < \ell$), $a_j := (-1)^j c_j / \ell$, and $C_\ell := \sum_{j=0}^\ell |a_j|(1 + |t_j|)^\ell$. Then $0 < C_\ell \le 2^\ell$, so
+\[
+  \delta_s^{\mathrm{Cheb}} \;:=\; \frac{2^{1-\ell}}{C_\ell} \;\ge\; 2^{3 - 2s},
+\]
+and for every $\theta \in \R$ with $|\theta| \le \delta_s^{\mathrm{Cheb}}$ (in particular, all $|\theta| \le 2^{3 - 2s}$), $1 + \theta \prod_{i=1}^s z_i$ admits a nonnegative product decomposition of at most $s^2$ terms on $\{-1, 1\}^s$ (\code{lemma\_A2\_1\_chebyshev\_weak\_parity\_ub}).
+\end{lemma}
+
+\begin{theorem}[Cutwidth Tseitin Upper Bound]\label{thm:A2_2}
+Let $G = (V, E)$ be a simple connected graph on $n \ge 2$ vertices with maximum degree $\Delta \ge 1$ and odd total charge $c : V \to \F_2$, and let $V = \{v_1, \dots, v_n\}$ be a vertex ordering of cutwidth $w := \max_{1 \le i \le n} |\delta_G(\{v_1, \dots, v_{i-1}\})|$. For every $\epsilon \in (0, 1]$ satisfying $\epsilon \le 2^{3 - 2w}$ whenever $w \ge 2$ (equivalently $0 < \epsilon \le \min(1, 2^{3 - 2w})$),
+\[
+  \rkplus(T^\epsilon) \;\le\; 2^{\Delta - 1} n \max(1, w^2)
+\]
+(\code{theorem\_A2\_2\_cutwidth\_tseitin\_ub}). Since $w \le |E| \le \Delta n / 2$ for every simple graph, bounded degree $\Delta = O(1)$ gives $\rkplus(T^\epsilon) \le O_\Delta(n^3)$ for all $\epsilon \le 2^{-\Delta n + 3}$.
+\end{theorem}
+
+\begin{corollary}[Exact $\epsilon = 2^{-\Theta(n)}$ Phase-Transition Scale]\label{cor:A2_3}
+Under the hypotheses of Theorems~\ref{thm:A1} and~\ref{thm:A2_2} (with $2\Delta < hn$ and $k \ge 3$), put $c_1 := (1 - \frac{2}{k}) \frac{h}{2} > 0$ (\code{corollary\_A2\_3\_phase\_transition\_scale}). Then:
+\begin{enumerate}
+  \item For every $\delta \in \R$ and $\epsilon \in [2^{-(c_1 - \delta)n}, 1]$, $\rkplus(T^\epsilon) \ge \frac{1}{n} 2^{\delta n}$.
+  \item For every $0 < \epsilon \le \min(1, 2^{3 - 2w})$, $\rkplus(T^\epsilon) \le 2^{\Delta - 1} n \max(1, w^2) = O_\Delta(n^3)$ (since $w \le \Delta n/2$).
+\end{enumerate}
+Hence the exponential-to-polynomial transition in $\AMC^\epsilon$ occurs at $\epsilon = 2^{-\Theta(n)}$, and the exponential separation between $\AMCb$ and $\AMC$ on Tseitin formulas (Part's Corollary~3.30) upgrades from $\epsilon \le 2^{-\Theta(n \log n)}$ to $\epsilon \le 2^{-\Theta(n)}$.
+\end{corollary}
+
+\begin{theorem}[Weak-Parity Bias Threshold]\label{thm:B1}
+For every $s \ge 1$ and $\theta \in [-1, 1]$ (\code{theorem\_B1\_weak\_parity\_bias\_lb}),
+\[
+  \rkplus\Bigl(1 + \theta \prod_{i=1}^s z_i\Bigr) \;\ge\; \frac{|\theta|}{1 + |\theta|}\, 2^s.
+\]
+Combined with Lemma~\ref{lem:A2_1}, a polynomial-size ($s^{O(1)}$) decomposition exists if and only if $|\theta| = 2^{-\Omega(s)}$ (tight at $|\theta| = 1$, where the rank equals $2^{s-1}$).
+\end{theorem}
+
+\begin{corollary}[Unconditional Chen--Moitra STOC~2019 Upgrade]\label{cor:B1}
+For \emph{every} integer $k \ge 4$ (with no primality restriction on $\lfloor \sqrt{k} \rfloor + 1$), setting $s := \lfloor \sqrt{k} \rfloor \ge 2$ and $\theta := 2^{3 - 2s}$ gives a mixture $p(z) = D(z)/2^s$ of at most $s^2 \le k$ product distributions over $\{-1, 1\}^s$ whose total variation distance from the uniform distribution $U_s$ is $d_{\mathrm{TV}}(p, U_s) = \theta / 2 = 2^{2 - 2s}$, satisfying
+\[
+  \frac{\theta}{4} \;=\; 2^{-(2\lfloor\sqrt{k}\rfloor - 1)} \;>\; \frac{(2k)^{-\sqrt{k}}}{4}
+\]
+unconditionally for all $k \ge 4$ (\code{corollary\_B1\_chen\_moitra\_upgrade}), improving Chen--Moitra's bound~\cite{ChenMoitra2019} (Theorem~4.1 / Lemma~4.8, via Proposition~4.1) by a $\log k$ factor in the exponent with zero pre-asymptotic gaps.
+\end{corollary}
+
+For a fixed $s \ge 2$, let $r_{\min}(s)$ denote the minimum $r$ such that $1 + \theta \prod_{i=1}^s z_i$ admits an $r$-term nonnegative product decomposition for some nonzero $\theta \in [-1, 1] \setminus \{0\}$.
+
+\begin{theorem}[Minimum Nonnegative Rank of Weakly Biased Parity]\label{thm:B2}
+\leavevmode
+\begin{enumerate}
+  \item \textbf{Subspace-Splitting Lower Bound (\code{theorem\_B2\_1\_subspace\_splitting\_lb}):} For all $s \ge 2$, $r_{\min}(s) \ge 2s - 2$. Equivalently, both weighted (\cite{ChenMoitra2019}, Def.~4.7) and unweighted (\cite{ChenMoitra2019}, Question~1.2) $m$-wise superorthogonal vectors of size $k$ satisfy $m \le (k+2)/2$.
+  \item \textbf{Exact Value at $s = 4$ (\code{theorem\_B2\_2\_rmin\_4\_exact}):} $r_{\min}(4) = 6$, realized at $\theta = 1/343$.
+  \item \textbf{Hermite Barrier for Symmetric $1$-Spike Mixtures} (\code{theorem\_B2\_3\_symmetric\_1spike\_hermite\_barrier}, \code{theorem\_B2\_3\_s5\_tight\_witness})\textbf{:} Suppose a rank-$r$ decomposition on $[-1, 1]^s$ ($s \ge 3$) consists of $L$ symmetric $1$-spike orbits (each orbit $t \in [L]$ consisting of the $s$ cyclic permutations of $(b_t, c_t, \dots, c_t)$ with equal weight $w_t > 0$) and $M$ diagonal points $(d_m, \dots, d_m)$ ($m \in [M]$, weights $u_m > 0$), so $r = Ls + M$. Then:
+  \begin{enumerate}
+    \item $2L \ge s - 2$;
+    \item if $s$ is even and $2L = s - 2$, then $c_t \ne 0$ for all $t$ and $M \ge 2$, giving $r \ge \frac{s^2 - 2s + 4}{2}$;
+    \item if $s$ is odd, then $2L \ge s - 1$, and if $2L = s - 1$, then $M \ge 1$, giving $r \ge \frac{s^2 - s + 2}{2}$;
+    \item uniformly, $r \ge \frac{s(s - 2)}{2} + 2 = \Omega(s^2)$ for all $s \ge 3$, tight at $s = 3$ ($r = 4$), $s = 4$ ($r = 6$), and $s = 5$ ($L = 2, M = 1, r = 11$, witnessed at $\theta = 1/256$).
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison with prior art.}
+\label{tab:prior_art}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X @{}}
+\toprule
+Reference & Prior State of the Art & Present Work \\
+\midrule
+Part~\cite{Part2026} (\texttt{arXiv:2611.01055v1}, \texttt{ECCC TR26-305}) &
+\textbf{Thm~3.24:} $g > 4/h$, $\epsilon = \omega(\log n / n)$ gives $2^{\Omega(\epsilon n / (50 e^4))}$; $\epsilon = 2^{-\Theta(n)}$ uses selector lift (\textbf{Cor~3.37}). \textbf{Lem~3.28 / Thm~3.29 / Cor~3.30:} forward-diff $O(n^3)$ at $\epsilon = 2^{-\Theta(n \log n)}$; OP~\#3 open. &
+\textbf{Thm~\ref{thm:A1} / Cor~\ref{cor:A1_1}:} replaces $g > 4/h$ by $k \ge 3$ + Moore bound, subsuming Thm~3.24 ($>450\times$ exponent) without selector lift down to $2^{-(c_1-\delta)n}$. \textbf{Lem~\ref{lem:A2_1} / Thm~\ref{thm:A2_2} / Cor~\ref{cor:A2_3}:} Chebyshev telescoping closes phase transition at $\epsilon = 2^{-\Theta(n)}$ and upgrades Cor~3.30. \\
+Chen--Moitra~\cite{ChenMoitra2019} (STOC~2019) &
+\textbf{Thm~4.1 / Lem~4.8:} TV gap $\epsilon < (2k)^{-\sqrt{k}}/4$ assuming $m+1$ prime. \textbf{Def~4.7 / Q~1.2:} linear-algebraic rank bound $\approx m+1$ on superorthogonal vectors. &
+\textbf{Cor~\ref{cor:B1}:} removes prime constraint and strengthens bound to $2^{-2\lfloor\sqrt{k}\rfloor+1}$ for all $k \ge 4$. \textbf{Thm~\ref{thm:B2}(1)--(2):} slope-$2$ bound $r_{\min}(s) \ge 2s-2$ (weighted \& unweighted) and exact $r_{\min}(4)=6$. \\
+Gordon et al.~\cite{GMRS2021,GMRS2024} &
+Symmetric polynomial bounds for nonnegative tensor rank and $k$-distribution identification; no symmetric $1$-spike-orbit mixture barrier. &
+\textbf{Thm~\ref{thm:B2}(3):} confluent Hermite annihilator barrier $\Omega(s^2)$ for $1$-spike-orbit + diagonal mixtures, sharp at $s=3,4,5$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Model Preliminaries and Canonical Refinement}
+
+Let $\iota$ be a finite type (in applications $\iota = E$ or $\iota = \{1,\dots,s\}$). Map booleans to signs via $\mathrm{pm}_1(\mathrm{false}) := 1$, $\mathrm{pm}_1(\mathrm{true}) := -1$, and write $z^\alpha := \chi_\alpha(z) := \prod_{i \in \alpha} \mathrm{pm}_1(z_i)$ for $\alpha \subseteq \iota$. For $f : \{\mathrm{false}, \mathrm{true}\}^\iota \to \R$, the normalized Fourier coefficient is $\widehat{f}(\alpha) := 2^{-|\iota|} \sum_z f(z) \chi_\alpha(z)$, satisfying orthogonality $\widehat{\chi_\beta}(\alpha) = \mathbf{1}_{\alpha = \beta}$.
+
+\begin{definition}[Nonnegative Product Decomposition, \code{NonnegProductDecomp}]
+A \emph{nonnegative product term} on $\iota$ is a triple $t = (\eta, \beta)$ with $\eta \in \R_{\ge 0}$ and $\beta : \iota \to [-1, 1]$, evaluating at $z$ to $t(z) := \eta \prod_{i \in \iota} (1 + \beta_i\,\mathrm{pm}_1(z_i)) \ge 0$. A \emph{nonnegative product decomposition} $D$ of length $r$ is a list $[t_1, \dots, t_r]$ of such terms with $D(z) := \sum_{j=1}^r t_j(z)$.
+\end{definition}
+
+\begin{remark}[Bridge to $\AMC^\epsilon$]\label{rem:cor29_bridge}
+By Lemma~2.6 and Corollary~2.9 of~\cite{Part2026}, every depth-$3$ $\AMC^\epsilon$ refutation of size $r$ for a CNF $C$ yields a nonnegative product decomposition $D$ of length at most $r$ satisfying $D(z) = \mathrm{viol}_C(z) - \epsilon$ on $\{-1,1\}^n$ (and conversely up to the additive/multiplicative encoding overhead of $\AMC$); we treat this syntactic equivalence from~\cite{Part2026} as an external model bridge and formalize all bounds directly on $D$.
+\end{remark}
+
+Define the \emph{strict sign} $\sigma(x) := 1$ if $x \ge 0$ and $\sigma(x) := -1$ if $x < 0$, so that $\sigma(x) \in \{-1, 1\}$, $\sigma(x)^2 = 1$, and $x = |x|\,\sigma(x)$ hold unconditionally even at $x = 0$.
+
+\begin{lemma}[Modal Domination and Canonical Refinement]\label{lem:model}
+Let $D = [(\eta_j, \beta_j)]_{j=1}^r$ satisfy $D(z) \le M$ for all $z$ (\code{modal\_domination}, \code{canonical\_refinement}). Define $h_{j,i} := |\beta_{j,i}| \in [0,1]$, $\sigma_{j,i} := \sigma(\beta_{j,i}) \in \{-1, 1\}$, $Z_j := \prod_{i \in \iota} (1 + h_{j,i}) \ge 1$, and for $F \subseteq \iota$:
+\[
+  \alpha_j(F) \;:=\; \prod_{i \in F} h_{j,i} \prod_{i \notin F} (1 - h_{j,i}) \;\ge\; 0, \qquad
+  \rho_{F, \sigma}(z) \;:=\; \prod_{i \in F} (1 + \sigma_i\,\mathrm{pm}_1(z_i)).
+\]
+Then for every $j \in \{1, \dots, r\}$:
+\begin{enumerate}
+  \item $\eta_j Z_j \le M$;
+  \item $t_j(z) = \eta_j \sum_{F \subseteq \iota} \alpha_j(F)\,\rho_{F, \sigma_j}(z)$ identically;
+  \item $\sum_{F \subseteq \iota} \alpha_j(F)\, 2^{|F|} = Z_j$;
+  \item $\widehat{\rho_{F, \sigma}}(\gamma) = \mathbf{1}_{\gamma \subseteq F} \prod_{i \in \gamma} \sigma_i$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), choose $z^{(j)}$ with $\mathrm{pm}_1(z^{(j)}_i) = \sigma_{j,i}$ for every $i$ (\code{strictSign\_pm1}). Since $\beta_{j,i}\,\sigma_{j,i} = h_{j,i}$, we have $t_j(z^{(j)}) = \eta_j Z_j$, and since all other terms $t_{j'}(z^{(j)}) \ge 0$, $\eta_j Z_j \le D(z^{(j)}) \le M$.
+For~(2), rewriting $1 + h_{j,i}\sigma_{j,i}\,\mathrm{pm}_1(z_i) = (1 - h_{j,i}) + h_{j,i}(1 + \sigma_{j,i}\,\mathrm{pm}_1(z_i))$ and expanding $\prod_{i \in \iota}$ over $F \subseteq \iota$ gives~(2).
+For~(3), expanding $\prod_{i \in \iota} \bigl((1 - h_{j,i}) + 2 h_{j,i}\bigr) = \prod_{i \in \iota}(1 + h_{j,i}) = Z_j$ gives $\sum_{F \subseteq \iota} \alpha_j(F) 2^{|F|} = Z_j$.
+For~(4), expanding $\rho_{F,\sigma}(z) = \sum_{\gamma \subseteq F} (\prod_{i \in \gamma} \sigma_i)\chi_\gamma(z)$ and applying Fourier orthogonality yields $\widehat{\rho_{F,\sigma}}(\gamma) = \mathbf{1}_{\gamma \subseteq F}\prod_{i\in\gamma}\sigma_i$.
+\end{proof}
+
+When $G = (V, E)$ has odd charge $\sum_{v \in V} c(v) = 1$, no assignment $z \in \{-1,1\}^E$ satisfies all vertex parities simultaneously (since $\prod_{v \in V}\prod_{e \in \delta_G(\{v\})} z_e = \prod_{e \in E} z_e^2 = 1$ whereas $(-1)^{\sum_v c(v)} = -1$), so $\sum_{v \in V} B_v(z) \ge 1$ everywhere (\code{tseitinShift\_nonneg\_of\_odd}) and $0 \le T^\epsilon(z) \le |V| - \epsilon$ for all $\epsilon \in (0, 1]$.
+
+\section{Tseitin Lower Bound: Proofs of Theorem~\ref{thm:A1} and Corollary~\ref{cor:A1_1}}
+
+Let $G = (V, E)$ be a simple connected graph with $n = |V| \ge 2$ and edge cut $\delta_G(U) := \{ \{u,v\} \in E : |\{u,v\} \cap U| = 1 \}$ for $U \subseteq V$. Note that $\delta_G(\emptyset) = \emptyset$, $\delta_G(V \setminus U) = \delta_G(U)$, and $\delta_G(U_1 \triangle U_2) = \delta_G(U_1) \triangle \delta_G(U_2)$ (\code{cutEdges\_symmDiff}).
+
+\begin{proof}[Proof of Theorem~\ref{thm:A1}]
+Let $D = [(\eta_j, \beta_j)]_{j=1}^r$ satisfy $D(z) = T^\epsilon(z)$ for all $z \in \{-1, 1\}^E$. Define the index family $\mathcal{U}_d := \{U \subseteq V : 2|U| < n \text{ and } |\delta_G(U)| \le d\}$ (\code{smallCuts}) and the cut-sparse linear functional
+\[
+  \Lambda(g) \;:=\; \sum_{U \in \mathcal{U}_d} (-1)^{c(U)} \widehat{g}(\delta_G(U)), \qquad c(U) := \sum_{v \in U} c(v) \in \F_2.
+\]
+
+\textbf{Step 1: Injectivity on $\mathcal{U}_d$ and evaluation $\Lambda(T^\epsilon) = -\epsilon$.}
+If $\delta_G(U_1) = \delta_G(U_2)$, then $\delta_G(U_1 \triangle U_2) = \emptyset$. Because $G$ is connected, any vertex subset with empty cut is either $\emptyset$ or $V$ (\code{cutEdges\_eq\_empty\_imp}), so $U_1 = U_2$ or $U_1 = V \setminus U_2$. Since $2|U| < n$ precludes complementary pairs, the map $U \mapsto \delta_G(U)$ is injective on $\mathcal{U}_d$ (\code{cutEdges\_injOn\_smallCuts}). Moreover, $k \ge 3$ and $n \ge 2$ imply every vertex has degree $\ge k \ge 3$, so $n \ge k + 1 \ge 4$ (\code{card\_ge\_four\_of\_isKEdgeConnected}). Thus $\emptyset \in \mathcal{U}_d$ (with cut $\emptyset$) and every singleton $\{v\} \in \mathcal{U}_d$ (since $2 < 4 \le n$ and $|\delta_G(\{v\})| = \deg(v) \le d$), and these cuts $\emptyset$ and $\delta_G(\{v\})$ ($v \in V$) are pairwise distinct. Writing
+\[
+  T^\epsilon(z) \;=\; \left(\frac{n}{2} - \epsilon\right) - \frac{1}{2}\sum_{v \in V} (-1)^{c(v)} \chi_{\delta_G(\{v\})}(z),
+\]
+orthogonality extracts $\widehat{T^\epsilon}(\emptyset) = n/2 - \epsilon$, $\widehat{T^\epsilon}(\delta_G(\{v\})) = -\frac{1}{2}(-1)^{c(v)}$, and $\widehat{T^\epsilon}(\delta_G(U)) = 0$ for all $|U| > 1$ in $\mathcal{U}_d$, giving
+\begin{equation}\label{eq:lambda_T}
+  \Lambda(T^\epsilon) \;=\; \Bigl(\frac{n}{2} - \epsilon\Bigr) - \frac{1}{2}\sum_{v \in V} (-1)^{c(v)+c(v)} \;=\; -\epsilon,
+\end{equation}
+establishing \code{cutFunctional\_tseitinShift}.
+
+\textbf{Step 2: Exact nonnegativity $\Lambda(\rho_{F,\sigma}) \ge 0$ for $|F| \le d$.}
+Fix $F \subseteq E$ with $|F| \le d$ and any $\sigma : E \to \{-1, 1\}$. Let $C_1, \dots, C_p$ be the connected components of the edge-deleted graph $G - F$. If every component satisfied $2|C_i| \le n$, then edge expansion would give $|\delta_G(C_i)| \ge h |C_i|$ for all $i$. Every edge of $\delta_G(C_i)$ must lie in $F$ (no edge of $G - F$ leaves $C_i$) and each edge of $F$ joins at most two components, so
+\[
+  2 d \;\ge\; 2 |F| \;\ge\; \sum_{i=1}^p |\delta_G(C_i)| \;\ge\; h \sum_{i=1}^p |C_i| \;=\; h n \;>\; 2d,
+\]
+a contradiction. Thus $G - F$ has a unique giant component $B$ with $2|B| > n$; let $C_1, \dots, C_q$ ($q = p - 1$) be the remaining components, so $\sum_{i=1}^q |C_i| = n - |B| < n/2$.
+
+For any $U \subseteq V$, $\delta_G(U) \subseteq F$ holds if and only if $U$ is a union of connected components of $G - F$ (\code{cutEdges\_subset\_iff\_delGraph}). Since $2|V \setminus B| < n$, such a union satisfies $2|U| < n$ if and only if $B \not\subseteq U$, i.e., $U = U_I := \bigsqcup_{i \in I} C_i$ for a subset $I \subseteq \{1, \dots, q\}$. Crucially, every such $U_I$ satisfies $\delta_G(U_I) \subseteq F$, whence $|\delta_G(U_I)| \le |F| \le d$ automatically, so $U_I \in \mathcal{U}_d$. Using Lemma~\ref{lem:model}(4), $\delta_G(U_I) = \triangle_{i \in I} \delta_G(C_i)$, $\sigma_e^2 = 1$ (so $\prod_{e \in \alpha \triangle \beta} \sigma_e = (\prod_{e \in \alpha}\sigma_e)(\prod_{e \in \beta}\sigma_e)$), and $(-1)^{c(U_I)} = \prod_{i \in I}(-1)^{c(C_i)}$, we obtain
+\begin{equation}\label{eq:lambda_rho_nonneg}
+  \Lambda(\rho_{F,\sigma}) \;=\; \sum_{I \subseteq [q]} \prod_{i \in I} \Bigl((-1)^{c(C_i)} \prod_{e \in \delta_G(C_i)} \sigma_e\Bigr) \;=\; \prod_{i=1}^q \Bigl(1 + (-1)^{c(C_i)} \prod_{e \in \delta_G(C_i)} \sigma_e\Bigr) \;\ge\; 0
+\end{equation}
+(\code{cutFunctional\_rho\_nonneg\_of\_le}), since each factor belongs to $\{0, 2\}$ (and the empty product is $1 \ge 0$).
+
+\textbf{Step 3: Complement-halving and $k$-edge-connectivity bound for $|F| \ge D = d + 1$.}
+For any $F \subseteq E$, every $U \in \mathcal{U}_d$ with $\delta_G(U) \subseteq F$ is a union of a subset of the $p = p(F)$ connected components of $G - F$. There are $2^{p}$ such unions, partitioned into $2^{p - 1}$ complementary pairs $\{U, V \setminus U\}$; at most one member of each pair satisfies $2|U| < n$, and each summand in $\Lambda(\rho_{F,\sigma})$ has absolute value at most $1$. Therefore $|\Lambda(\rho_{F,\sigma})| \le 2^{p(F) - 1}$ (\code{abs\_cutFunctional\_rho\_le}).
+Moreover, if $p(F) = 1$ then $k(p(F) - 1) = 0 \le 2|F|$; if $p(F) \ge 2$, every component $C_i$ of $G - F$ is nonempty and proper, so $k$-edge-connectivity yields $|\delta_G(C_i)| \ge k$, and counting endpoints of $F$ gives $k\, p(F) \le \sum_{i=1}^{p(F)} |\delta_G(C_i)| \le 2|F|$ (\code{k\_mul\_p\_sub\_one\_le}), hence
+\[
+  p(F) - 1 \;\le\; \frac{2}{k}|F| \qquad\text{and}\qquad |F| - (p(F) - 1) \;\ge\; \Bigl(1 - \frac{2}{k}\Bigr)|F| \;\ge\; \Bigl(1 - \frac{2}{k}\Bigr)D \quad (\text{for } |F| \ge D).
+\]
+
+\textbf{Step 4: Synthesis.}
+Applying Lemma~\ref{lem:model}(2)--(3) and Steps~2--3 to each term $t_j$ gives
+\[
+  \Lambda(t_j) \;=\; \eta_j \sum_{F \subseteq E} \alpha_j(F)\,\Lambda(\rho_{F,\sigma_j}) \;\ge\; -\eta_j \sum_{|F| \ge D} \alpha_j(F)\, 2^{p(F) - 1} \;\ge\; -\eta_j Z_j\, 2^{-\bigl(1 - \frac{2}{k}\bigr)D}.
+\]
+Summing over $j = 1, \dots, r$ and applying Step~1 (\eqref{eq:lambda_T}) and Lemma~\ref{lem:model}(1) with $M = n - \epsilon$ yields
+\[
+  -\epsilon \;=\; \Lambda(T^\epsilon) \;=\; \sum_{j=1}^r \Lambda(t_j) \;\ge\; -2^{-\bigl(1 - \frac{2}{k}\bigr)D} \sum_{j=1}^r \eta_j Z_j \;\ge\; -r (n - \epsilon)\, 2^{-\bigl(1 - \frac{2}{k}\bigr)D}.
+\]
+Rearranging gives $r \ge \frac{\epsilon}{n - \epsilon}\, 2^{(1 - 2/k)D}$ (\code{theorem\_A1\_tseitin\_lb}). (Indeed, when $p(F) \ge 2$ the extra $-1$ in $k(p(F)-1) \le 2|F| - k$ yields an additional factor of $2$ whenever $D \ge 2$.)
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:A1_1}]
+\textbf{(1) $k$-edge-connectivity ($k := \min(d_G, \lceil hg \rceil) \ge 3$):}
+Let $\emptyset \subsetneq S \subsetneq V$; without loss of generality $1 \le |S| \le n/2$. If $|S| < g$, the induced subgraph $G[S]$ cannot contain any cycle (as every cycle has length $\ge g$), so $G[S]$ is a forest and $|E(G[S])| \le |S| - 1$. By the degree-sum identity on $S$,
+\[
+  |\delta_G(S)| \;=\; d_G |S| - 2 |E(G[S])| \;\ge\; d_G |S| - 2(|S| - 1) \;=\; (d_G - 2)|S| + 2 \;\ge\; d_G \;\ge\; k.
+\]
+If $g \le |S| \le n/2$, exact expansion gives $|\delta_G(S)| \ge h |S| \ge hg > 4$, so $|\delta_G(S)| \ge \lceil hg \rceil \ge \max(5, k)$ (\code{edge\_connected\_of\_girth\_expansion}). Since $d_G \ge 3$ and $\lceil hg \rceil \ge 5$, $k \ge 3$.
+
+\textbf{(2) Proof of $2 d_G < h n$ (\code{two\_mul\_deg\_lt\_h\_mul\_card}):}
+Since $G$ is simple and $d_G$-regular ($d_G \ge 3$), its girth satisfies $g \ge 3$:
+\begin{itemize}
+  \item \emph{Case $g = 3$:} Here $h > 4/3$. If $n \ge \frac{3}{2} d_G$, then $hn > \frac{4}{3} \cdot \frac{3}{2} d_G = 2 d_G$. Otherwise $d_G + 1 \le n < \frac{3}{2} d_G$. For every $S \subseteq V$ with $1 \le s := |S| \le n/2$, simplicity gives $|E(G[S])| \le \binom{s}{2}$, so $|\delta_G(S)|/s \ge d_G - (s - 1) \ge d_G + 1 - n/2$. Minimizing the concave quadratic $f(n) = n(d_G + 1 - n/2)$ on $[d_G + 1, \frac{3}{2} d_G]$ at its endpoints yields $f(d_G + 1) = \frac{(d_G + 1)^2}{2} > 2 d_G$ (since $(d_G - 1)^2 \ge 4 > 0$) and $f(\frac{3}{2} d_G) = \frac{3}{8} d_G^2 + \frac{3}{2} d_G > 2 d_G$ (since $\frac{3}{8} d_G \ge \frac{9}{8} > \frac{1}{2}$), so $h n \ge f(n) > 2 d_G$.
+  \item \emph{Case $g = 4$:} Since $G$ is simple and triangle-free, the neighborhoods $N(u)$ and $N(v)$ of any edge $\{u,v\} \in E$ are disjoint subsets of size $d_G$, forcing $n \ge 2 d_G$. With $h > 4/4 = 1$, $h n > 2 d_G$.
+  \item \emph{Case $g \ge 5$:} Since $h > 4/g$, it suffices to show $2n \ge g d_G$ via Moore's bound:
+  \begin{itemize}
+    \item $g = 5$: the distance-$\le 2$ tree ball around any vertex gives $n \ge d_G^2 + 1$, and $2(d_G^2 + 1) - 5 d_G = (2 d_G - 1)(d_G - 2) \ge 5 > 0$ for $d_G \ge 3$.
+    \item $g = 6$: fixing an edge $\{u,v\}$, the distance-$\le 2$ neighborhoods of $u$ and $v$ are disjoint trees giving $n \ge 2(d_G^2 - d_G + 1)$, and $4(d_G^2 - d_G + 1) - 6 d_G = (2 d_G - 3)^2 + d_G - 5 \ge 10 > 0$ for $d_G \ge 3$.
+    \item $g \ge 7$: set $t := \lfloor (g - 1)/2 \rfloor \ge 3$, so $g \le 2t + 2$. Because any cycle has length $\ge g > 2t$, the BFS ball of radius $t$ around a root vertex is an embedded tree in $G$ with $d_G (d_G - 1)^{j-1}$ vertices at depth $j \in \{1, \dots, t\}$; since $d_G - 1 \ge 2$,
+    \[
+      n \;\ge\; 1 + d_G \sum_{j=0}^{t-1} (d_G - 1)^j \;\ge\; 1 + d_G (2^t - 1),
+    \]
+    whence $2n \ge d_G(2^{t+1} - 2) + 2 > d_G(2t + 2) \ge g d_G$ because $2^{t+1} - 2t - 4 \ge 6 > 0$ for all $t \ge 3$ by induction ($f(3) = 6$, $f(t+1) - f(t) = 2^{t+1} - 2 > 0$).
+  \end{itemize}
+\end{itemize}
+Applying Theorem~\ref{thm:A1} with $d := \lceil hn/2 \rceil - 1$ satisfies $d \ge d_G$ (from $2 d_G < hn$) and $2d < hn$, and $D = d + 1 \ge hn/2$ together with $k \ge 3 \implies 1 - 2/k \ge 1/3$ gives the bound.
+\end{proof}
+
+\section{Chebyshev Upper Bound and Exact \texorpdfstring{$2^{-\Theta(n)}$}{2\^(-Theta(n))} Transition}
+
+\subsection{Proof of Lemma~\ref{lem:A2_1}}
+
+\begin{proof}[Proof of Lemma~\ref{lem:A2_1}]
+Let $\ell := s - 1 \ge 1$, $\omega := e^{i\pi/\ell} \in \C$, $t_j := \cos(j\pi/\ell) = \frac{\omega^j + \omega^{-j}}{2}$, $c_0 = c_\ell = 1/2$, $c_j = 1$ ($0 < j < \ell$), and $a_j := (-1)^j c_j / \ell$. Clearly $|t_j| \le 1$ and $\sum_{j=0}^\ell |a_j| = \frac{1}{\ell}(1/2 + (\ell - 1) + 1/2) = 1$, so $0 < C_\ell \le \sum_{j=0}^\ell |a_j| 2^\ell = 2^\ell$ (with strict positivity from $j = 0$: $|a_0|(1 + |t_0|)^\ell = \frac{2^{\ell-1}}{\ell} > 0$), giving $\delta_s^{\mathrm{Cheb}} = \frac{2^{1-\ell}}{C_\ell} \ge \frac{2^{1-\ell}}{2^\ell} = 2^{3-2s}$ (\code{pow2\_le\_deltaCheb}).
+
+\textbf{Step 1: Chebyshev moment identity (\code{chebyshev\_moment\_identity}).}
+We claim that for every integer $0 \le p \le \ell$,
+\begin{equation}\label{eq:cheb_moments}
+  \sum_{j=0}^\ell a_j\, t_j^p \;=\; \begin{cases} 0 & \text{if } 0 \le p < \ell,\\ 2^{1 - \ell} & \text{if } p = \ell. \end{cases}
+\end{equation}
+Since $\omega^{2\ell} = 1$, $\omega^\ell = -1$, and $\cos((2\ell - j)\pi/\ell) = \cos(j\pi/\ell)$ with $(-1)^{2\ell - j} = (-1)^j$, folding the $j=0$ and $j=\ell$ half-weights into a full $2\ell$-period sum yields (\code{cheb\_fold\_sum})
+\[
+  2 \sum_{j=0}^\ell (-1)^j c_j t_j^p \;=\; \sum_{r=0}^{2\ell - 1} (-1)^r \Bigl(\frac{\omega^r + \omega^{-r}}{2}\Bigr)^p.
+\]
+Using only natural-number exponents (as $p \le \ell$), rewrite $(-1)^r (\omega^r + \omega^{-r})^p = \omega^{r\ell} \omega^{-rp} (\omega^{2r} + 1)^p = \omega^{r(\ell - p)} (\omega^{2r} + 1)^p$. Expanding by the binomial theorem and interchanging summations gives
+\[
+  \sum_{r=0}^{2\ell - 1} \omega^{r(\ell - p)} (\omega^{2r} + 1)^p \;=\; \sum_{m=0}^p \binom{p}{m} \sum_{r=0}^{2\ell - 1} \bigl(\omega^{\ell - p + 2m}\bigr)^r.
+\]
+For $0 \le m \le p \le \ell$, the integer $q := \ell - p + 2m$ satisfies $0 \le q \le 2\ell$. Note that $q = 0 \iff p = \ell \text{ and } m = 0$, and $q = 2\ell \iff p = \ell \text{ and } m = \ell$. For every $1 \le q \le 2\ell - 1$, $\omega^q \neq 1$ (as $0 < q\pi/\ell < 2\pi$) while $(\omega^q)^{2\ell} = 1$, so $\sum_{r=0}^{2\ell-1} (\omega^q)^r = \frac{(\omega^q)^{2\ell} - 1}{\omega^q - 1} = 0$. Hence the sum vanishes when $p < \ell$, and equals $\binom{\ell}{0}(2\ell) + \binom{\ell}{\ell}(2\ell) = 4\ell$ when $p = \ell$. Dividing by $2\ell \cdot 2^p$ proves~\eqref{eq:cheb_moments}.
+
+Consequently, expanding $\prod_{i=1}^\ell (1 + t_j z_i) = \sum_{S \subseteq [\ell]} t_j^{|S|} \prod_{i \in S} z_i$ on $z \in \{-1, 1\}^\ell$ and applying~\eqref{eq:cheb_moments} yields (\code{chebyshev\_prod\_identity})
+\begin{equation}\label{eq:cheb_prod}
+  \sum_{j=0}^\ell a_j \prod_{i=1}^\ell (1 + t_j z_i) \;=\; 2^{1 - \ell} \prod_{i=1}^\ell z_i.
+\end{equation}
+
+\textbf{Step 2: Multiplicative telescoping complement (\code{telescoping\_complement}).}
+For any $t \in [-1, 1]$ and $z \in \{-1, 1\}^\ell$, define
+\[
+  P(t; z) := \prod_{i=1}^\ell (1 + t z_i), \qquad
+  R_k(t; z) := (1 + |t|)^{k-1}(|t| - t z_k) \prod_{i=k+1}^\ell (1 + t z_i) \quad (1 \le k \le \ell).
+\]
+Notice that $|t| - t z_k = |t|(1 - \sigma(t) z_k) \ge 0$ (\code{abs\_sub\_mul\_pm1\_eq}) and $1 + t z_i \ge 0$ for all $z_i \in \{-1, 1\}$, so $P(t; z)$ and every $R_k(t; z)$ is a single nonnegative product term. Let $\Pi_k := \prod_{i=k}^\ell (1 + t z_i)$ ($\Pi_{\ell+1} := 1$). Since $z_k \in \{-1, 1\}$, $(|t| - t z_k) + (1 + t z_k) = 1 + |t|$, so
+\[
+  R_k(t; z) \;=\; (1 + |t|)^{k-1}\bigl((1 + |t|) - (1 + t z_k)\bigr)\Pi_{k+1} \;=\; (1 + |t|)^k \Pi_{k+1} - (1 + |t|)^{k-1} \Pi_k.
+\]
+Summing $k = 1, \dots, \ell$ telescopes identically:
+\begin{equation}\label{eq:telescope}
+  P(t; z) + \sum_{k=1}^\ell R_k(t; z) \;=\; \Pi_1 + \bigl((1 + |t|)^\ell \Pi_{\ell+1} - \Pi_1\bigr) \;=\; (1 + |t|)^\ell.
+\end{equation}
+
+\textbf{Step 3: Assembly.}
+For $|\theta| \le \delta_s^{\mathrm{Cheb}}$, set $u := \theta / \delta_s^{\mathrm{Cheb}} \in [-1, 1]$ and $s_j := \sigma(a_j) \in \{-1, 1\}$, so $a_j = |a_j| s_j$. Define
+\[
+  F(z_1, \dots, z_s) \;:=\; \frac{1}{C_\ell} \sum_{j=0}^\ell |a_j| \left[(1 + u\, s_j\, z_s)\, P(t_j; z_{1..\ell}) + \sum_{k=1}^\ell R_k(t_j; z_{1..\ell})\right].
+\]
+There are $(\ell + 1)(1 + \ell) = s^2$ nonnegative product terms (each with coefficient $\ge 0$ and coordinate weights in $[-1, 1]$). By~\eqref{eq:telescope} and~\eqref{eq:cheb_prod},
+\[
+  F(z) \;=\; \frac{1}{C_\ell} \sum_{j=0}^\ell |a_j|(1 + |t_j|)^\ell + \frac{u z_s}{C_\ell} \sum_{j=0}^\ell a_j P(t_j; z_{1..\ell}) \;=\; 1 + \frac{u \cdot 2^{1-\ell}}{C_\ell} \prod_{i=1}^s z_i \;=\; 1 + \theta \prod_{i=1}^s z_i. \qedhere
+\]
+\end{proof}
+
+\subsection{Proofs of Theorem~\ref{thm:A2_2} and Corollary~\ref{cor:A2_3}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:A2_2}]
+Order $V = \{v_1, \dots, v_n\}$ with prefix sets $S_i := \{v_1, \dots, v_i\}$ ($S_0 = \emptyset$, $S_n = V$), cut edge sets $D_i := \delta_G(S_{i-1})$ ($|D_i| \le w$), and prefix parity functions
+\[
+  H_{i-1}(z) \;:=\; (-1)^{c(S_{i-1})} \prod_{e \in D_i} z_e \qquad (1 \le i \le n).
+\]
+Notice $H_0(z) = 1$ (since $S_0 = \emptyset$ and $D_1 = \emptyset$) and $H_n(z) = (-1)^{c(V)} \cdot 1 = -1$ (since $S_n = V$, $\delta_G(V) = \emptyset$, and $c(V) = 1$). Because $G$ is simple and loopless, each edge appears at two distinct endpoints, so $\delta_G(S_i) = \delta_G(S_{i-1}) \triangle \delta_G(\{v_i\})$ and $c(S_i) = c(S_{i-1}) + c(v_i)$, which gives $H_i(z) = (-1)^{c(v_i)} \bigl(\prod_{e \in \delta_G(\{v_i\})} z_e\bigr) H_{i-1}(z)$. Since $B_{v_i}(z) = \frac{1}{2}(1 - H_i(z)/H_{i-1}(z))$ and $H_{i-1}(z)^2 = 1$, we have $2 B_{v_i}(z) H_{i-1}(z) = H_{i-1}(z) - H_i(z)$. Summing $i = 1, \dots, n$ telescopes (Part's Lemma~3.27, \code{lemma\_3\_27\_tseitin\_telescoping}):
+\[
+  2 \sum_{i=1}^n B_{v_i}(z) H_{i-1}(z) \;=\; H_0(z) - H_n(z) \;=\; 1 - (-1) \;=\; 2 \implies \sum_{i=1}^n B_{v_i}(z) H_{i-1}(z) \;=\; 1.
+\]
+Consequently,
+\[
+  T^\epsilon(z) \;=\; \sum_{i=1}^n B_{v_i}(z) - \epsilon \sum_{i=1}^n B_{v_i}(z) H_{i-1}(z) \;=\; \sum_{i=1}^n B_{v_i}(z)\bigl(1 - \epsilon\, H_{i-1}(z)\bigr).
+\]
+Each $B_{v_i}(z)$ is the sum of $2^{\deg(v_i) - 1} \le 2^{\Delta - 1}$ single nonnegative product terms (summing $\prod_{e \in \delta_G(\{v_i\})} \frac{1 + \pi_e z_e}{2}$ over the $2^{\deg(v_i)-1}$ satisfying sign patterns $\prod \pi_e = -(-1)^{c(v_i)}$, recalling $\Delta \ge 1$). For each $i \in \{1, \dots, n\}$, $1 - \epsilon H_{i-1}(z) = 1 + \theta_i \prod_{e \in D_i} z_e$ with $|\theta_i| = \epsilon$:
+\begin{itemize}
+  \item If $|D_i| = 0$: $1 + \theta_i = 1 \mp \epsilon \ge 0$ (since $\epsilon \le 1$) is a single constant nonnegative term ($\le 1 \le \max(1, w^2)$).
+  \item If $|D_i| = 1$: $1 + \theta_i z_e$ with $|\theta_i| \le 1$ is a single nonnegative product term ($\le 1 \le \max(1, w^2)$).
+  \item If $s_i := |D_i| \ge 2$: then $w \ge s_i \ge 2$, so $\epsilon \le 2^{3-2w} \le 2^{3-2s_i} \le \delta_{s_i}^{\mathrm{Cheb}}$; Lemma~\ref{lem:A2_1} yields a decomposition of $1 - \epsilon H_{i-1}(z)$ on $D_i$ (padded by $(1 + 0 \cdot z_e)$ outside $D_i$) into at most $s_i^2 \le w^2 \le \max(1, w^2)$ nonnegative product terms.
+\end{itemize}
+Because nonnegative product terms are closed under pointwise multiplication on $\{-1,1\}^E$ (expanding $(1 + \beta_e z_e)(1 + \gamma_e z_e)$ via the same canonical evaluation on $\{-1,1\}$, formalized in \code{NonnegProductDecomp.mul}), multiplying the $B_{v_i}$ and $(1 - \epsilon H_{i-1})$ decompositions produces at most $2^{\Delta-1} \max(1, w^2)$ terms per vertex $i$, and at most $2^{\Delta - 1} n \max(1, w^2)$ terms in total.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:A2_3}]
+Put $c_1 := (1 - \frac{2}{k})\frac{h}{2} > 0$. Setting $d := \lceil hn/2 \rceil - 1$ satisfies $d \ge \Delta$ (since $2\Delta < hn$) and $2d < hn$, with $D = d + 1 \ge hn/2$. Theorem~\ref{thm:A1} therefore yields $\rkplus(T^\epsilon) \ge \frac{\epsilon}{n - \epsilon} 2^{(1 - 2/k)(hn/2)} = \frac{\epsilon}{n - \epsilon} 2^{c_1 n} \ge \frac{\epsilon}{n} 2^{c_1 n}$; whenever $\epsilon \ge 2^{-(c_1 - \delta)n}$, this gives $\rkplus(T^\epsilon) \ge \frac{1}{n} 2^{\delta n}$. Part~(2) follows directly from Theorem~\ref{thm:A2_2}, and $w \le |E| \le \Delta n / 2$ yields $2^{\Delta - 1} n \max(1, w^2) = O_\Delta(n^3)$ at $\epsilon \le 2^{-\Theta(n)}$. Finally, since Part~\cite{Part2026} (Corollary~3.30) shows $\AMCb$ requires $2^{\Omega(n)}$ on Tseitin for every $\epsilon > 0$ (even after scaling), the separation between $\AMCb$ and $\AMC$ holds down to $\epsilon = 2^{-\Theta(n)}$.
+\end{proof}
+
+\section{Weak-Parity Bias Threshold and Structural Rank Bounds}
+
+\subsection{Proofs of Theorem~\ref{thm:B1} and Corollary~\ref{cor:B1}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:B1}]
+Let $1 + \theta \prod_{i=1}^s z_i = \sum_{j=1}^r \eta_j \prod_{i=1}^s (1 + \beta_{j,i} z_i)$ with $\eta_j \ge 0$ and $\beta_{j,i} \in [-1, 1]$. Since $1 + \theta \prod_{i=1}^s z_i \le 1 + |\theta|$ on $\{-1,1\}^s$, Lemma~\ref{lem:model}(1) gives $\eta_j \prod_{i=1}^s (1 + |\beta_{j,i}|) \le 1 + |\theta|$ for all $j$. Extracting the degree-$s$ Fourier coefficient $\chi_{[s]}$ and using $\frac{x}{1+x} \le \frac{1}{2}$ for all $x \in [0, 1]$ gives
+\[
+  |\theta| \;=\; \left|\sum_{j=1}^r \eta_j \prod_{i=1}^s \beta_{j,i}\right| \;\le\; \sum_{j=1}^r \Bigl(\eta_j \prod_{i=1}^s (1 + |\beta_{j,i}|)\Bigr) \prod_{i=1}^s \frac{|\beta_{j,i}|}{1 + |\beta_{j,i}|} \;\le\; r(1 + |\theta|) 2^{-s}.
+\]
+Rearranging yields $r \ge \frac{|\theta|}{1 + |\theta|} 2^s$. At $|\theta| = 1$, $r \ge 2^{s-1}$ is tight (achieved by summing over even/odd parity configurations).
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:B1}]
+Fix any integer $k \ge 4$ and let $s := \lfloor \sqrt{k} \rfloor \ge 2$ and $\theta := 2^{3 - 2s} \in (0, 1/2]$. By Lemma~\ref{lem:A2_1}, $1 + \theta \prod_{i=1}^s z_i = D(z)$ for a nonnegative product decomposition $D$ with at most $s^2 \le k$ terms. Normalizing $p(z) := D(z)/2^s$ defines a mixture of at most $k$ product distributions on $\{-1, 1\}^s$ satisfying $p(z) \ge 0$, $\sum_z p(z) = 1$, and $d_{\mathrm{TV}}(p, U_s) = \frac{1}{2}\sum_z |2^{-s}(1 + \theta \prod z_i) - 2^{-s}| = \theta/2 = 2^{2-2s}$. By Proposition~4.1 of Chen--Moitra~\cite{ChenMoitra2019} (applied as an external statistical-query algorithm reduction), this matches the hypothesis of their Theorem~4.1 with bias $\theta/4 = 2^{-(2s-1)}$ and no primality assumption on $s + 1$. Moreover, since $k \ge 4 \implies 2k \ge 8 > 4$ and $\sqrt{k} \ge s$, we have
+\[
+  4 \cdot (2k)^{\sqrt{k}} \;\ge\; 4 \cdot 8^{\sqrt{k}} \;>\; 4 \cdot 4^s \;=\; 2^{2s+2} \;>\; 2^{2s-1},
+\]
+so $2^{-(2\lfloor\sqrt{k}\rfloor - 1)} > \frac{(2k)^{-\sqrt{k}}}{4}$ holds unconditionally for \emph{every} $k \ge 4$.
+\end{proof}
+
+\subsection{Proofs of Theorem~\ref{thm:B2}(1)--(3)}
+
+Any $r$-term nonnegative product decomposition $1 + \theta \prod_{i=1}^s z_i = \sum_{j=1}^r \eta_j \prod_{i=1}^s (1 + \beta_{j,i} z_i)$ with nonzero $\theta$ can be pruned to strictly positive weights $\eta_j > 0$ (forming a probability distribution on $\Omega = \{1,\dots,r\}$ after evaluating $\mathbb{E}[1] = \sum \eta_j = 1$). Let $X_i(j) := \beta_{j,i} \in [-1, 1]$ and $X_S := \prod_{i \in S} X_i \in \R^\Omega$, equipped with the weighted inner product $\langle f, g \rangle_w := \sum_{j=1}^r \eta_j f(j) g(j) = \mathbb{E}[fg]$. Extracting Fourier coefficients on $\chi_S$ gives
+\begin{equation}\label{eq:moment_cond}
+  \mathbb{E}[X_\emptyset] = 1, \qquad \mathbb{E}[X_S] = 0 \quad (1 \le |S| < s), \qquad \mathbb{E}[X_{[s]}] = \theta \neq 0.
+\end{equation}
+
+\begin{proof}[Proof of Theorem~\ref{thm:B2}(1)]
+For $s = 2$, $1 \perp X_1$ and $\mathbb{E}[X_1 X_2] = \theta \neq 0 \implies X_1 \neq 0$, so $r = \dim L^2(\Omega, w) \ge 2 = 2(2) - 2$. Assume $s \ge 3$. For any nonempty subset $A \subsetneq [s]$, define the subspace $V(A) := \affspan_\R \{X_S : \emptyset \ne S \subseteq A\} \subseteq L^2(\Omega, w)$. By~\eqref{eq:moment_cond}, $1 \perp V(A)$.
+
+\textbf{Claim:} $\dim V(A) \ge 2|A| - 1$ for every $1 \le |A| < s$.
+We induct on $|A|$:
+\begin{itemize}
+  \item \emph{Base $|A| = 1$ ($A = \{a\}$):} Multiplying $X_a$ by $X_{[s] \setminus \{a\}}$ gives $\mathbb{E}[X_{[s]}] = \theta \neq 0$, so $X_a \neq 0$ and $\dim V(\{a\}) = 1 = 2(1) - 1$.
+  \item \emph{Step ($|A| \ge 2$):} Pick $a \in A$ and let $A' := A \setminus \{a\}$ ($|A'| \ge 1$). For every nonempty $S \subseteq A'$, $1 \le |S \cup \{a\}| \le |A| < s$, so $\langle X_S, X_a \rangle_w = \mathbb{E}[X_{S \cup \{a\}}] = 0$; hence $V(A') \perp V(\{a\})$ and $\dim(V(A') + V(\{a\})) = \dim V(A') + 1$. Next, $X_A \in V(A)$ cannot belong to $V(A') + V(\{a\})$: if $X_A = \sum_{\emptyset \ne S \subseteq A'} c_S X_S + c_{\{a\}} X_a$, multiplying both sides by $Y := X_{[s] \setminus A}$ and taking expectations gives
+  \[
+    \theta \;=\; \mathbb{E}[X_A Y] \;=\; \sum_{\emptyset \ne S \subseteq A'} c_S\,\mathbb{E}[X_{S \cup ([s] \setminus A)}] + c_{\{a\}}\,\mathbb{E}[X_{\{a\} \cup ([s] \setminus A)}] \;=\; 0,
+  \]
+  since every set on the right-hand side has cardinality strictly between $1$ and $s - 1$ (contradicting $\theta \neq 0$). Thus $V(A') \oplus V(\{a\}) \subsetneq V(A)$, yielding $\dim V(A) \ge \dim V(A') + 2 \ge (2(|A|-1) - 1) + 2 = 2|A| - 1$.
+\end{itemize}
+
+Finally, partition $[s] = A_1 \sqcup A_2 \sqcup \{s\}$ with $|A_1| = \lfloor (s-1)/2 \rfloor \ge 1$ and $|A_2| = \lceil (s-1)/2 \rceil \ge 1$. Since any union of nonempty subsets from two distinct blocks among $A_1, A_2, \{s\}$ has size at most $s - 1$, the four subspaces $\R \cdot 1$, $V(A_1)$, $V(A_2)$, and $V(\{s\})$ are pairwise orthogonal in $L^2(\Omega, w)$. Hence
+\begin{align*}
+  r \;=\; \dim L^2(\Omega, w) &\;\ge\; 1 + \dim V(A_1) + \dim V(A_2) + \dim V(\{s\}) \\
+  &\;\ge\; 1 + (2|A_1| - 1) + (2|A_2| - 1) + 1 \;=\; 2(|A_1| + |A_2|) \;=\; 2s - 2. \qedhere
+\end{align*}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:B2}(2)]
+By Theorem~\ref{thm:B2}(1), $r_{\min}(4) \ge 2(4) - 2 = 6$. Conversely, consider the $6$-point rational distribution (\code{rmin4Witness}) on $[-1, 1]^4$:
+\begin{itemize}
+  \item all $4$ permutations of $(-2/7, 1/7, 1/7, 1/7)$, each with weight $w_1 = 7/36$;
+  \item the diagonal point $(-1/7, -1/7, -1/7, -1/7)$ with weight $u_1 = 7/32$;
+  \item the diagonal point $(1, 1, 1, 1)$ with weight $u_2 = 1/288$.
+\end{itemize}
+Direct rational arithmetic verifies all moments ($k = 0,1,2,3,4$, symmetric across permutations):
+\begin{align*}
+  \mathbb{E}[1] &= 4\cdot \tfrac{7}{36} + \tfrac{7}{32} + \tfrac{1}{288} = \tfrac{224 + 63 + 1}{288} = 1, \\
+  \mathbb{E}[X_1] &= \tfrac{7}{36}\bigl(-\tfrac{2}{7} + \tfrac{3}{7}\bigr) - \tfrac{7}{32}\cdot\tfrac{1}{7} + \tfrac{1}{288} = \tfrac{1}{36} - \tfrac{1}{32} + \tfrac{1}{288} = 0, \\
+  \mathbb{E}[X_1 X_2] &= \tfrac{7}{36}\cdot\tfrac{3 - 6}{49} + \tfrac{7}{32}\cdot\tfrac{1}{49} + \tfrac{1}{288} = -\tfrac{1}{126} + \tfrac{1}{224} + \tfrac{1}{288} = \tfrac{-16 + 9 + 7}{2016} = 0, \\
+  \mathbb{E}[X_1 X_2 X_3] &= \tfrac{7}{36}\cdot\tfrac{1 - 6}{343} - \tfrac{7}{32}\cdot\tfrac{1}{343} + \tfrac{1}{288} = -\tfrac{5}{1764} - \tfrac{1}{1568} + \tfrac{1}{288} = \tfrac{-40 - 9 + 49}{14112} = 0, \\
+  \mathbb{E}[X_1 X_2 X_3 X_4] &= 4\cdot\tfrac{7}{36}\cdot\tfrac{-2}{2401} + \tfrac{7}{32}\cdot\tfrac{1}{2401} + \tfrac{1}{288} = -\tfrac{2}{3087} + \tfrac{1}{10976} + \tfrac{1}{288} = \tfrac{-64 + 9 + 343}{288\cdot 343} = \tfrac{1}{343}.
+\end{align*}
+Hence $r_{\min}(4) = 6$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:B2}(3)]
+Define the linear moment functional $\mathcal{L} : \R[x] \to \R$ on univariate polynomials $P(x) = \sum_{k \ge 0} \alpha_k x^k$ by
+\[
+  \mathcal{L}(P) \;:=\; \alpha_0 + \alpha_s \theta.
+\]
+On the $r = Ls + M$ points of the symmetric $1$-spike-orbit mixture ($s \ge 3$, $\theta \neq 0$), for every $k \in \{0, \dots, s\}$, orbit $t$ contributes $w_t \bigl((s - k) c_t^k + k b_t c_t^{k-1}\bigr) = w_t \bigl(s c_t^k + (b_t - c_t) k c_t^{k-1}\bigr)$ to the $k$-th moment $\mathbb{E}[X_1 \cdots X_k]$ (where $0 \cdot c_t^{-1} := 0$). By linearity over $\deg P \le s$ (\code{L\_poly\_hermite\_eq}),
+\begin{equation}\label{eq:hermite_L}
+  \mathcal{L}(P) \;=\; \sum_{m=1}^M u_m P(d_m) + \sum_{t=1}^L w_t \bigl(s P(c_t) + (b_t - c_t) P'(c_t)\bigr) \qquad (\forall\, \deg P \le s).
+\end{equation}
+Notice that for any monic polynomial $A(x)$ of degree $s - 2L$ (when $2L \le s$) with $A(0) = 0$, setting $R(x) := A(x) \prod_{t=1}^L (x - c_t)^2$ gives a monic degree-$s$ polynomial with constant term $0$ and $R(c_t) = R'(c_t) = 0$ for all $t$, whence~\eqref{eq:hermite_L} yields (\code{theta\_eq\_diag\_of\_monic\_annihilator})
+\begin{equation}\label{eq:theta_diag}
+  \theta \;=\; \mathcal{L}(R) \;=\; \sum_{m=1}^M u_m A(d_m) \prod_{t=1}^L (d_m - c_t)^2.
+\end{equation}
+
+\begin{enumerate}
+  \item \textbf{Proof of $2L \ge s - 2$:} Suppose for contradiction $2L \le s - 3$. Consider $P(x) := x^2 \prod_{t=1}^L (x - c_t)^2$, which has $\deg P = 2L + 2 \le s - 1$, $P(0) = 0$, and $P(c_t) = P'(c_t) = 0$ for every $t$. By~\eqref{eq:hermite_L}, $0 = \mathcal{L}(P) = \sum_{m=1}^M u_m P(d_m)$. Since $u_m > 0$ and $P \ge 0$, every $d_m$ satisfies $P(d_m) = 0$, i.e., $d_m \in \{0, c_1, \dots, c_L\}$. Now apply~\eqref{eq:theta_diag} with $A(x) := x^{s - 2L}$; since $s - 2L \ge 3$, $A(0) = 0$ and $A(c_t)(c_t - c_t)^2 = 0$, forcing $A(d_m)\prod_t(d_m - c_t)^2 = 0$ for all $m$, so $\theta = 0$, contradiction.
+
+  \item \textbf{Even $s$ and $2L = s - 2$:} First, if some $c_{t_0} = 0$, set $P_0(x) := x^2 \prod_{t \neq t_0} (x - c_t)^2$ ($\deg P_0 = s - 2 \le s - 1$, $P_0(0) = 0$). Then~\eqref{eq:hermite_L} forces $d_m \in \{0\} \cup \{c_t : t \neq t_0\}$, and setting $R_0(x) := x^4 \prod_{t \neq t_0} (x - c_t)^2$ ($\deg R_0 = s$, vanishing to order $\ge 4 \ge 2$ at $c_{t_0} = 0$ and order $\ge 2$ at all other $c_t$ and $d_m$) yields $\theta = \mathcal{L}(R_0) = 0$, contradiction. Thus $c_t \neq 0$ for all $t \in [L]$.
+  Next, set $P_1(x) := \prod_{t=1}^L (x - c_t)^2$ ($\deg P_1 = s - 2 \le s - 1$). By~\eqref{eq:hermite_L}, $\sum_{m=1}^M u_m P_1(d_m) = \mathcal{L}(P_1) = \prod_{t=1}^L c_t^2 > 0$, forcing $M \ge 1$. If $M = 1$, applying~\eqref{eq:theta_diag} to $A(x) := x(x - d_1)$ ($\deg A = 2 = s - 2L$, $A(0) = A(d_1) = 0$) gives $\theta = 0$, contradiction. Hence $M \ge 2$, and $r = Ls + M \ge \frac{s-2}{2} s + 2 = \frac{s^2 - 2s + 4}{2}$ (and if $2L \ge s$, $r \ge \frac{s^2}{2} > \frac{s^2 - 2s + 4}{2}$).
+
+  \item \textbf{Odd $s$ and $2L = s - 1$:} Since $2L$ is even and $s$ is odd, $2L \ge s - 2$ implies $2L \ge s - 1$. If $2L = s - 1$ and $M = 0$, then applying~\eqref{eq:theta_diag} directly with $A(x) := x$ ($\deg A = 1 = s - 2L$, $A(0) = 0$) gives $\theta = \sum_{m \in \emptyset} (\cdots) = 0$, contradiction. Hence $M \ge 1$ and $r = Ls + M \ge \frac{s-1}{2} s + 1 = \frac{s^2 - s + 2}{2}$ (and if $2L \ge s + 1$, $r \ge \frac{s^2 + s}{2} > \frac{s^2 - s + 2}{2}$).
+
+  \item \textbf{Uniform $\Omega(s^2)$ bound and $s = 5, r = 11$ tight witness:} Since both $(s^2 - 2s + 4)/2$ and $(s^2 - s + 2)/2$ are $\ge \frac{s(s-2)}{2} + 2$, $r \ge \frac{s(s-2)}{2} + 2$ holds for all $s \ge 3$. At $s = 5$ ($L = 2, M = 1, r = 11$, \code{s5Witness}), two symmetric $1$-spike orbits
+  \[
+    \bigl(b_1 = -\tfrac{1}{2},\; c_1 = \tfrac{1}{4},\; w_1 = \tfrac{1}{9}\bigr), \qquad
+    \bigl(b_2 = \tfrac{7}{22},\; c_2 = -\tfrac{1}{4},\; w_2 = \tfrac{11}{125}\bigr),
+  \]
+  plus one diagonal point $(d_1 = 1,\; u_1 = \tfrac{1}{225})$ satisfy $\sum u_m + 5\sum w_t = \frac{1}{225} + \frac{5}{9} + \frac{11}{25} = 1$, $k$-th moments $0$ for $k = 1,2,3,4$ (checked via~\eqref{eq:hermite_L}: e.g.\ $k=1$: $\frac{1}{225} + \frac{1}{9}(-\frac{1}{2} + 1) + \frac{11}{125}(\frac{7}{22} - 1) = \frac{1}{225} + \frac{1}{18} - \frac{3}{50} = 0$), and $\theta = \frac{1}{256}$, matching $(5^2 - 5 + 2)/2 = 11$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\section{Lean 4.36.0 Formalization, Pure-Stdlib Verifier, and AI Disclosure}
+
+\subsection{Lean 4.36.0 + Mathlib4 Verification}
+All theorems in Sections~2--5 are formally verified in Lean~4.36.0 (\code{mathlib4 v4.36.0}, commit \code{fc4f59e577fe} pinned in \path{lake-manifest.json}) across four modules under \path{AMCTseitinThreshold/} ($5,515$ lines total) plus the root barrel \path{AMCTseitinThreshold.lean}. Running \texttt{lake env lean} on \path{scripts/check_axioms.lean} confirms that all $26$ core exported declarations depend exclusively on the three standard Lean axioms (\code{propext}, \code{Classical.choice}, \code{Quot.sound}), with zero \code{sorry}, \code{admit}, \code{axiom}, or \code{native\_decide} placeholders. Table~\ref{tab:lean_map} lists the 1:1 declaration map.
+
+\begin{table}[htbp]
+\centering
+\caption{Correspondence between manuscript results and verified Lean~4.36.0 declarations.}
+\label{tab:lean_map}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{4.8cm} >{\raggedright\arraybackslash}X @{}}
+\toprule
+Manuscript Result & Module & Formal Identifier (\code{AMCTseitinThreshold.*}) \\
+\midrule
+Lemma~\ref{lem:model}, Tseitin properties & \code{AMCModel.lean} & \code{NonnegProductDecomp}\newline \code{modal\_domination}\newline \code{canonical\_refinement}\newline \code{tseitinShift\_nonneg\_of\_odd} \\
+Theorem~\ref{thm:A1}, Corollary~\ref{cor:A1_1} & \code{AMCTseitinLowerBound.lean} & \code{cutEdges\_injOn\_smallCuts}\newline \code{cutFunctional\_tseitinShift}\newline \code{cutFunctional\_rho\_nonneg\_of\_le}\newline \code{theorem\_A1\_tseitin\_lb}\newline \code{edge\_connected\_of\_girth\_expansion}\newline \code{two\_mul\_deg\_lt\_h\_mul\_card}\newline \code{corollary\_A1\_1\_subsumes\_part\_thm324} \\
+Lemma~\ref{lem:A2_1}, Theorem~\ref{thm:A2_2}, Corollary~\ref{cor:A2_3} & \code{AMCChebyshevUpperBound.lean} & \code{chebyshev\_moment\_identity}\newline \code{telescoping\_complement}\newline \code{lemma\_A2\_1\_chebyshev\_weak\_parity\_ub}\newline \code{lemma\_3\_27\_tseitin\_telescoping}\newline \code{theorem\_A2\_2\_cutwidth\_tseitin\_ub}\newline \code{corollary\_A2\_3\_phase\_transition\_scale} \\
+Theorem~\ref{thm:B1}, Corollary~\ref{cor:B1}, Theorem~\ref{thm:B2}(1)--(3) & \code{AMCWeakParityRank.lean}, barrel & \code{theorem\_B1\_weak\_parity\_bias\_lb}\newline \code{corollary\_B1\_chen\_moitra\_upgrade}\newline \code{theorem\_B2\_1\_subspace\_splitting\_lb}\newline \code{theorem\_B2\_2\_rmin\_4\_exact}\newline \code{L\_poly\_hermite\_eq}\newline \code{theorem\_B2\_3\_symmetric\_1spike\_hermite\_barrier}\newline \code{theorem\_B2\_3\_s5\_tight\_witness}\newline \code{main\_theorems\_summary} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Pure-Stdlib Exact Symbolic Verifier}
+The standalone pure-stdlib companion verifier \path{verify/amc_tseitin_verify.py} ($10/10$ \texttt{pytest} checks in \path{verify/test_amc_tseitin_verify.py}, \code{max\_abs\_error == "0"}) independently validates all numerical and symbolic witnesses without third-party dependencies:
+\begin{itemize}
+  \item \textbf{Theorem~\ref{thm:A1} \& Corollary~\ref{cor:A1_1}:} Exact Cheeger constants, connectivity, girth, and $\Lambda(T^\epsilon) = -\epsilon$, $\Lambda(\rho_{F,\sigma})$ identities on $K_4$ ($4,096$ Fourier checks; exhaustive $42\times 64$ and $22\times 64$ subset-sign checks), $K_5$, $K_{3,3}$, Petersen ($32,768$ edge subsets), Heawood ($82,160$ subsets $|F| \le 6$ plus stratified sampling on $7 \le |F| \le 17$), Moore's inequality ($g = 3\dots 30$, $d_G = 3\dots 12$), $Q_6$ ($\mathrm{LB} > 2,048$), and $3$-regular Ramanujan expanders ($n = 6,000, \epsilon = 2^{-470}$).
+  \item \textbf{Lemma~\ref{lem:A2_1} \& Theorem~\ref{thm:A2_2}:} Exact cyclotomic-ring $\Q[\omega]/(\Phi_{2\ell}(\omega))$ moment and $2^s$-vertex verification for $s = 2\dots 8$, exact multivariate telescoping over $\Q[t, |t|, z_1,\dots,z_\ell]$, and explicit multilinear polynomial equivalence on $K_4$ ($w = 4$, $\epsilon \in \{1/32, 3/59\}$, $\le 256$ terms).
+  \item \textbf{Theorem~\ref{thm:B1}, Corollary~\ref{cor:B1}, \& Theorem~\ref{thm:B2}:} Unconditional Chen--Moitra dominance for $k = 4\dots 200$ (including non-prime $s+1 \in \{4, 6, 8, 9, 10\}$), exact rational Gaussian-elimination checks of $r_{\min}(s) \ge 2s - 2$, witnesses at $s = 2,3,4,5$ (including $\theta = 1/343$ at $s=4, r=6$, and $\theta = 1/256$ and $16/225$ at $s=5, r=11$), and exact $L_{\mathrm{poly}}$ Hermite identities.
+\end{itemize}
+
+\subsection{AI-Assistance and Methodology Disclosure}
+In the interest of complete scholarly transparency regarding attribution: the detailed proof discovery and technical constructions (including the cut-sparse functional $\Lambda$ and Moore-bound subsumption of Part's Theorem~3.24, the Chebyshev quadrature and multiplicative telescoping improvement of Lemma~3.28, the subspace-splitting lower bound $r_{\min}(s) \ge 2s - 2$, and the Hermite annihilator barrier with its $s=5, r=11$ rational witness), the Lean~4.36.0 + Mathlib4 formalization, the pure-stdlib exact verifier, and the drafting of this manuscript were predominantly generated by AI systems orchestrated and directed by the author. The human author selected Section~5, Open Problem~\#3 of~\cite{Part2026}, steered the overall bilateral phase-transition strategy, audited every exported theorem hypothesis and conclusion against the primary literature, and enforced honest scope boundaries (explicitly preserving the open $c_1 < c_2$ constant gap, the asymmetric $s \ge 5$ rank interval, and the cited \texttt{Cor~2.9} and \texttt{Prop~4.1} model bridges) as well as consistency across both proof systems. Because every theorem and proof step is deterministically typechecked by the Lean~4.36.0 kernel against \texttt{mathlib4 v4.36.0} (using only \code{propext}, \code{Classical.choice}, and \code{Quot.sound}, with zero \code{sorry}s) and cross-checked by the standalone pure-stdlib verifier, correctness relies exclusively on standard mathematical proof verification.
+
+\section{Scope, Limitations, and Open Problems}
+
+\begin{remark}[Honest Boundaries and Remaining Open Problems]\label{rem:limits}
+The results proved here leave four natural directions open:
+\begin{enumerate}
+  \item \textbf{Exact threshold constant ($c_1 < c_2$ in $\epsilon = 2^{-\Theta(n)}$):} Corollary~\ref{cor:A2_3} pins the Tseitin transition scale to $\epsilon = 2^{-\Theta(n)}$ between $c_1 = (1 - 2/k)h/2$ and $c_2 = 2w/n \le \Delta$. Determining the sharp critical constant $c^\star \in [c_1, c_2]$ remains open.
+  \item \textbf{Non-symmetric weak-parity rank for $s \ge 5$:} Theorem~\ref{thm:B2} proves $r_{\min}(2)=2$, $r_{\min}(3)=4$, $r_{\min}(4)=6$, and $r = \Omega(s^2)$ for all symmetric $1$-spike-orbit mixtures, while $2s - 2 \le r_{\min}(s) \le s^2$ remains open for general (asymmetric or multi-spike) mixtures at $s \ge 5$.
+  \item \textbf{External model bridges:} As noted in Remark~\ref{rem:cor29_bridge} and Corollary~\ref{cor:B1}, our Lean~4 development proves every bound over \code{NonnegProductDecomp}, relying on Part's~\cite{Part2026} Lemma~2.6 / Corollary~2.9 ($\AMC^\epsilon \leftrightarrow \rkplus$) and Chen--Moitra's~\cite{ChenMoitra2019} Proposition~4.1 (SQ algorithm reduction) as established published theorems.
+  \item \textbf{Deferred problems of~\cite{Part2026}:} Open Problems~\#1 (uniform $\min_{\epsilon > 0}$ lower bound), \#5 (constant-gadget lifting), and \#7 (constant-shift $\epsilon = \Omega(1)$ separation of $\AMC$ from $\AMCb$), as well as non-monotone arithmetic circuits, are not implied by our results.
+\end{enumerate}
+\end{remark}
+
+\begin{thebibliography}{99}
+
+\bibitem{CLRS2016}
+S.~O. Chan, J.~R. Lee, P.~Raghavendra, and D.~Steurer, \emph{Approximate constraint satisfaction requires large LP relaxations}, Journal of the ACM \textbf{63} (2016), no.~4, Article 34 (FOCS~2013).
+
+\bibitem{ChenMoitra2019}
+S.~Chen and A.~Moitra, \emph{Beyond the low-degree algorithm: mixtures of subcubes and their applications}, Proceedings of the 51st Annual ACM SIGACT Symposium on Theory of Computing (STOC~2019), 2019, \texttt{arXiv:1803.06521v2}.
+
+\bibitem{FOS2005}
+J.~Feldman, R.~O'Donnell, and R.~A. Servedio, \emph{Learning mixtures of product distributions over discrete domains}, FOCS~2005 / SIAM Journal on Computing \textbf{37} (2008), no.~5, 1536--1564.
+
+\bibitem{GMRS2021}
+S.~L. Gordon, B.~Mazaheri, Y.~Rabani, and L.~J. Schulman, \emph{Source identification for mixtures of product distributions}, COLT~2021, \texttt{arXiv:2012.14540}.
+
+\bibitem{GMRS2024}
+S.~L. Gordon, B.~Mazaheri, Y.~Rabani, and L.~J. Schulman, \emph{Causal inference despite limited global confounding via mixture models}, COLT~2024, \texttt{arXiv:2309.13993}.
+
+\bibitem{Part2026}
+F.~Part, \emph{Nonnegative rank bounds for the algebraic monotone calculus}, preprint \texttt{arXiv:2611.01055v1} (October~31, 2026) / \texttt{ECCC TR26-305} (November~5, 2026).
+
+\bibitem{QCL2016}
+Y.~Qi, P.~Comon, and L.-H. Lim, \emph{Semialgebraic geometry of nonnegative tensor rank}, SIAM Journal on Matrix Analysis and Applications \textbf{37} (2016), no.~4, 1556--1580.
+
+\end{thebibliography}
+
+\end{document}

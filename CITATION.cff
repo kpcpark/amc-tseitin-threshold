@@ -1,0 +1,47 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization, symbolic verifier, or paper, please cite it using these metadata."
+type: software
+title: "Exact 2^(-Theta(n)) Tseitin Phase Transition and Weak-Parity Nonnegative Rank in Algebraic Monotone Calculus"
+authors:
+  - family-names: "Lee"
+    given-names: "Yoon-Jong"
+    affiliation: "Independent Researcher"
+    email: "kpclee22@gmail.com"
+    # orcid: "https://orcid.org/[ORCID]"
+license: MIT
+repository-code: "https://github.com/kpcpark/amc-tseitin-threshold"
+url: "https://github.com/kpcpark/amc-tseitin-threshold"
+# doi: "10.5281/zenodo.PENDING"
+keywords:
+  - algebraic proof complexity
+  - algebraic monotone calculus
+  - Tseitin formulas
+  - nonnegative tensor rank
+  - Chebyshev quadrature
+  - mixture of product distributions
+  - Lean 4
+  - Mathlib4
+references:
+  - type: article
+    title: "Nonnegative Rank Bounds for the Algebraic Monotone Calculus"
+    authors:
+      - family-names: "Part"
+        given-names: "Fedor"
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2611.01055v1"
+      - type: other
+        value: "ECCC TR26-305"
+  - type: conference-paper
+    title: "Beyond the Low-Degree Algorithm: Mixtures of Subcubes and Their Applications"
+    authors:
+      - family-names: "Chen"
+        given-names: "Sitan"
+      - family-names: "Moitra"
+        given-names: "Ankur"
+    year: 2019
+    collection-title: "Proceedings of the 51st Annual ACM SIGACT Symposium on Theory of Computing (STOC 2019)"
+    identifiers:
+      - type: other
+        value: "arXiv:1803.06521v2"

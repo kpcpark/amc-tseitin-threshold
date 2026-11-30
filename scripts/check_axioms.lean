@@ -1,0 +1,28 @@
+import AMCTseitinThreshold
+
+#print axioms AMCTseitinThreshold.modal_domination
+#print axioms AMCTseitinThreshold.canonical_refinement
+#print axioms AMCTseitinThreshold.tseitinShift_nonneg_of_odd
+#print axioms AMCTseitinThreshold.vertexViol_decomp
+#print axioms AMCTseitinThreshold.cutFunctional_tseitinShift
+#print axioms AMCTseitinThreshold.cutFunctional_rho_nonneg_of_le
+#print axioms AMCTseitinThreshold.theorem_A1_tseitin_lb_nat_pow
+#print axioms AMCTseitinThreshold.theorem_A1_tseitin_lb
+#print axioms AMCTseitinThreshold.edge_connected_of_girth_expansion
+#print axioms AMCTseitinThreshold.two_mul_deg_lt_h_mul_card
+#print axioms AMCTseitinThreshold.corollary_A1_1_subsumes_part_thm324
+#print axioms AMCTseitinThreshold.chebyshev_moment_identity
+#print axioms AMCTseitinThreshold.telescoping_complement
+#print axioms AMCTseitinThreshold.pow2_le_deltaCheb
+#print axioms AMCTseitinThreshold.lemma_A2_1_chebyshev_weak_parity_ub
+#print axioms AMCTseitinThreshold.lemma_3_27_tseitin_telescoping
+#print axioms AMCTseitinThreshold.theorem_A2_2_cutwidth_tseitin_ub
+#print axioms AMCTseitinThreshold.corollary_A2_3_phase_transition_scale
+#print axioms AMCTseitinThreshold.theorem_B1_weak_parity_bias_lb
+#print axioms AMCTseitinThreshold.corollary_B1_chen_moitra_upgrade
+#print axioms AMCTseitinThreshold.theorem_B2_1_subspace_splitting_lb
+#print axioms AMCTseitinThreshold.theorem_B2_2_rmin_4_exact
+#print axioms AMCTseitinThreshold.L_poly_hermite_eq
+#print axioms AMCTseitinThreshold.theorem_B2_3_symmetric_1spike_hermite_barrier
+#print axioms AMCTseitinThreshold.theorem_B2_3_s5_tight_witness
+#print axioms AMCTseitinThreshold.main_theorems_summary
