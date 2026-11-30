@@ -97,5 +97,5 @@ In the interest of complete scholarly transparency regarding attribution: the de
 ## 5. Citation
 
 - **Repository:** `https://github.com/kpcpark/amc-tseitin-threshold`
-- **Archival DOI:** *(pending Zenodo archival release)*
+- **Archival DOI:** `https://doi.org/10.5281/zenodo.24668142` (Concept DOI: `https://doi.org/10.5281/zenodo.24668141`)
 - **Primary Open-Problem Source:** Fedor Part, *Nonnegative Rank Bounds for the Algebraic Monotone Calculus*, `arXiv:2611.01055v1` / `ECCC TR26-305` (2026).

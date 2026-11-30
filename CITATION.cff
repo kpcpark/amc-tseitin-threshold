@@ -11,7 +11,7 @@ authors:
 license: MIT
 repository-code: "https://github.com/kpcpark/amc-tseitin-threshold"
 url: "https://github.com/kpcpark/amc-tseitin-threshold"
-# doi: "10.5281/zenodo.PENDING"
+doi: "10.5281/zenodo.24668142"
 keywords:
   - algebraic proof complexity
   - algebraic monotone calculus
