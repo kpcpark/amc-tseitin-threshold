@@ -2,6 +2,7 @@
 
 [![Lean 4](https://img.shields.io/badge/Lean-v4.36.0-blue.svg)](lean-toolchain)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![VeriCrate](https://vericrate.pages.dev/badge/amc-tseitin-threshold.svg)](https://vericrate.pages.dev/registry/amc-tseitin-threshold)
 
 This repository contains the complete **Lean 4.36.0 + Mathlib4 formalization**, **pure-stdlib exact zero-error Python verifier**, and **standalone LaTeX manuscript** resolving **Section 5, Open Problem #3** of Fedor Part's [*Nonnegative Rank Bounds for the Algebraic Monotone Calculus*](https://arxiv.org/abs/2611.01055) (`arXiv:2611.01055v1` / `ECCC TR26-305`): determining the exact $\Sigma\Pi\Sigma\text{-}\mathsf{AMC}^\epsilon$ Tseitin phase-transition scale $\epsilon = 2^{-\Theta(n)}$, upgrading the weak-parity bias threshold $|\theta| = 2^{-\Theta(s)}$ and Chen--Moitra (STOC 2019, `Theorem 4.1`) unconditionally for all $k \ge 4$, and establishing structural rank bounds $r_{\min}(s) \ge 2s - 2$, $r_{\min}(4) = 6$, and the $\Omega(s^2)$ Hermite barrier for symmetric $1$-spike-orbit mixtures.
 
